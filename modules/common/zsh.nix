@@ -23,7 +23,7 @@ in
       owner = dot.user;
       mode = "0550"; # add execute permissions
       sopsFile = ./../../sops/secrets/zshrc-extended.sh; # from
-      key = "data"; # what
+      format = "binary"; # reads "data" key
       path = "${dot.home}/.config/zsh/.zshrc-extended"; # to
     };
 
