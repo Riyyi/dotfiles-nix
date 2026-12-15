@@ -9,9 +9,113 @@ let
   cfg = config.features.aerospace;
 
   aerospace-pkg = pkgs.unstable.aerospace;
+  aerospace = "${aerospace-pkg}/bin/aerospace";
   # autoraise = "${pkgs.autoraise}/bin/autoraise";
   sketchybar = "${pkgs.sketchybar}/bin/sketchybar";
   sketchybar-trigger = "exec-and-forget ${sketchybar} --trigger aerospace_workspace_change";
+
+  # Arrange the current workspace into a flipped Master-Stack layout:
+  # - Left: Vertical stack of remaining tiling windows (~45% width)
+  # - Right: 1 Master window (~55% width)
+  master-stack-layout = pkgs.writeShellScript "aerospace-master-stack" ''
+    set -euo pipefail
+
+    FOCUSED_ID="$(${aerospace} list-windows --focused --format '%{window-id}' 2>/dev/null || true)"
+
+    ${aerospace} flatten-workspace-tree
+
+    # Collect all tiling window IDs on the focused workspace in tree order
+    TILING_IDS=()
+    while IFS= read -r id; do
+      [ -n "$id" ] && TILING_IDS+=("$id")
+    done < <(
+      ${aerospace} list-windows --workspace focused --format '%{window-id} %{window-layout}' \
+        | awk '$2 != "floating" { print $1 }'
+    )
+
+    COUNT="''${#TILING_IDS[@]}"
+    if [ "$COUNT" -lt 2 ]; then
+      exit 0
+    fi
+
+    MASTER_ID="''${TILING_IDS[$((COUNT - 1))]}"
+
+    # Ensure root container is horizontal tiles
+    ${aerospace} layout h_tiles --window-id "$MASTER_ID" 2>/dev/null || true
+
+    if [ "$COUNT" -ge 3 ]; then
+      # Join the 1st window (index 0) with the 2nd window (index 1) to create the left-hand v_tiles stack
+      ${aerospace} join-with --window-id "''${TILING_IDS[0]}" right
+
+      # Move any remaining stack windows (indices 2..COUNT-2) left into that v_tiles stack
+      for (( i = 2; i < COUNT - 1; i++ )); do
+        ${aerospace} move --window-id "''${TILING_IDS[$i]}" left
+      done
+    fi
+
+    # Balance sizes first, then widen Master to ~55% of the screen
+    ${aerospace} balance-sizes
+    ${aerospace} resize --window-id "$MASTER_ID" width +100
+
+    # Restore original focus if it still exists
+    if [ -n "$FOCUSED_ID" ]; then
+      ${aerospace} focus --window-id "$FOCUSED_ID" 2>/dev/null || true
+    fi
+  '';
+
+  # Promote focused stack window to Master (right pane), or if already on Master,
+  # swap Master with the top window of the stack (index 0).
+  master-stack-swap = pkgs.writeShellScript "aerospace-swap-master" ''
+    set -euo pipefail
+
+    FOCUSED_ID="$(${aerospace} list-windows --focused --format '%{window-id}' 2>/dev/null || true)"
+    if [ -z "$FOCUSED_ID" ]; then
+      exit 0
+    fi
+
+    # Collect all tiling window IDs on the focused workspace in tree order
+    TILING_IDS=()
+    while IFS= read -r id; do
+      [ -n "$id" ] && TILING_IDS+=("$id")
+    done < <(
+      ${aerospace} list-windows --workspace focused --format '%{window-id} %{window-layout}' \
+        | awk '$2 != "floating" { print $1 }'
+    )
+
+    COUNT="''${#TILING_IDS[@]}"
+    if [ "$COUNT" -lt 2 ]; then
+      exit 0
+    fi
+
+    MASTER_IDX=$((COUNT - 1))
+    MASTER_ID="''${TILING_IDS[$MASTER_IDX]}"
+
+    if [ "$FOCUSED_ID" = "$MASTER_ID" ]; then
+      # Already focused on Master -> swap with the top of the stack (index 0)
+      TOP_STACK_ID="''${TILING_IDS[0]}"
+      for (( i = 0; i < MASTER_IDX; i++ )); do
+        ${aerospace} swap --window-id "$TOP_STACK_ID" dfs-next
+      done
+      ${aerospace} focus --window-id "$TOP_STACK_ID"
+    else
+      # Find the index of the focused window in TILING_IDS and bubble it up to MASTER_IDX
+      # via swap dfs-next so it swaps cleanly into the right-hand Master slot
+      FOCUSED_IDX=-1
+      for (( i = 0; i < COUNT; i++ )); do
+        if [ "''${TILING_IDS[$i]}" = "$FOCUSED_ID" ]; then
+          FOCUSED_IDX=$i
+          break
+        fi
+      done
+
+      if [ "$FOCUSED_IDX" -ge 0 ] && [ "$FOCUSED_IDX" -lt "$MASTER_IDX" ]; then
+        for (( i = FOCUSED_IDX; i < MASTER_IDX; i++ )); do
+          ${aerospace} swap --window-id "$FOCUSED_ID" dfs-next
+        done
+        ${aerospace} focus --window-id "$FOCUSED_ID"
+      fi
+    fi
+  '';
 in
 {
 
@@ -252,6 +356,11 @@ in
           # Toggle tiled/accordion layout
           alt-z = "layout h_tiles h_accordion";
           alt-v = "layout v_tiles v_accordion";
+
+          # Master-Stack layout helpers
+          alt-s = "exec-and-forget ${master-stack-layout}";
+          alt-m = "exec-and-forget ${master-stack-swap}";
+          alt-b = "balance-sizes";
 
           # Focus the previous/next desktop on current monitor
           alt-minus = "workspace prev";
