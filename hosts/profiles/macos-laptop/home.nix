@@ -15,6 +15,7 @@
 
   # User modules
   features.aerospace.enable = true;
+  # features.amethyst.enable = true;
   # features.autoraise.enable = true;
   features.firefox.enable = true;
   features.ghostty.enable = true;

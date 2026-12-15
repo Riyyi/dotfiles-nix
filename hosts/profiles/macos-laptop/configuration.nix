@@ -67,10 +67,12 @@
       "mas"
     ];
     casks = [
+      "amethyst"
       "font-dejavu-sans-mono-nerd-font"
       "ghostty"
       "hammerspoon"
       "karabiner-elements"
+      "kde-connect"
       "keepassxc"
       "krita"
       # "mysqlworkbench" # broken until zhaofengli/nix-homebrew updates to 5.0.7
@@ -97,10 +99,12 @@
     emacs
     fastfetch
     ff2mpv-go
+    ffmpeg
     firefox
     fzf
     # ghostty # broken
     git
+    go
     htop
     intelephense
     jankyborders
@@ -122,8 +126,8 @@
     nixfmt-tree
     ns
     omnisharp-roslyn
-    odin
-    ols
+    unstable.odin
+    unstable.ols
     unstable.opencode
     openssh
     qbittorrent

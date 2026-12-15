@@ -4,6 +4,7 @@
 
   imports = [
     ./aerospace.nix
+    ./amethyst.nix
     ./autoraise.nix
     ./beets.nix
     ./firefox.nix

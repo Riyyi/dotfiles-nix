@@ -11,6 +11,10 @@
       enable = lib.mkEnableOption "aerospace";
     };
 
+    amethyst = {
+      enable = lib.mkEnableOption "amethyst";
+    };
+
     autoraise = {
       enable = lib.mkEnableOption "autoraise";
     };
